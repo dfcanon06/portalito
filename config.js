@@ -12,6 +12,6 @@ window.PORTALITO_CFG = {
   supabaseKey: "sb_publishable_ppxoNoREH_kTvZ6En7_YqA_Lze-2ACN",
   kofi: "",
   titular: "",
-  contacto: "",
+  contacto: "portalito.reyes@gmail.com",
   nif: ""
 };
