@@ -253,7 +253,7 @@ def mezcla(a, b, t):
     return '#' + ''.join(f'{round(x + (y - x) * t):02x}' for x, y in zip(ha, hb))
 
 if __name__ == '__main__':
-    out = '/tmp/claude-0/s/017467961328/scratchpad/'
+    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vistas') + os.sep; os.makedirs(out, exist_ok=True)
     Df = fachada(); Df.imagen(8).save(out + 'portal_frente.png')
     Dg, luces = guirnalda(); Dg.imagen(0).save(out + 'portal_guirnalda.png')
     fondo().imagen(0).save(out + 'portal_fondo.png')

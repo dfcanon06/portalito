@@ -175,4 +175,4 @@ def pastorcilla(alto=520):
 
 if __name__ == '__main__':
     D = pastorcilla() if 'pastorcilla' in sys.argv else pastorcillo()
-    D.imagen(11).save(sys.argv[-1] if len(sys.argv) > 1 and sys.argv[-1].endswith('.png') else '/tmp/claude-0/s/017467961328/scratchpad/pastor.png')
+    D.imagen(11).save(sys.argv[-1] if len(sys.argv) > 1 and sys.argv[-1].endswith('.png') else 'pastor.png')

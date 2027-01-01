@@ -448,7 +448,8 @@ def buey(alto=480):
     D.pieza(D.blob([(144, 196), (170, 178), (200, 176), (234, 184), (246, 204), (222, 198), (200, 204), (176, 198), (156, 210)]), OSC, alto=0.5)
     D.pieza(D.blob([(116, 286), (140, 266), (190, 262), (214, 280), (210, 318), (180, 334), (134, 330), (112, 310)]), '#efbfa2', alto=0.7)
     for x in (140, 186): D.rasgo(D.elip(x, 296, 6, 8), '#8a4f3a')
-    ojos_abiertos(D, 221, 250, 35, 6.5)
+    # los ojos, encima del hocico (la cara está un poco de lado, así que van corridos con él)
+    ojos_abiertos(D, 172, 246, 31, 6.5)
     return D
 
 def mula(alto=480):
