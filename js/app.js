@@ -42,8 +42,62 @@ function aviso(html, { magia = false, ms = 4500 } = {}) {
   setTimeout(() => { d.classList.add('sale'); setTimeout(() => d.remove(), 450); }, ms);
   return d;
 }
-function abre(id) { const d = $(id); if (!d.open) d.showModal(); return d; }
+// ---------- atrás y adelante (las flechas del navegador y el gesto de volver del móvil) ----------
+// Cada ventana que se abre es un paso del historial: «atrás» la cierra y «adelante» la vuelve a abrir.
+// Ir de la portada a un portal, o de un portal a otro, tampoco recarga la página.
+let saltaSolo = false;      // ese «atrás» lo hemos pedido nosotros al cerrar una ventana: no hay nada más que hacer
+let rutaVista = null;       // el portal que se está enseñando ('' = la portada)
+const estado = () => history.state || {};
+function historial(modo, st, url) { try { history[modo](st, '', url); } catch (e) { /* hay marcos que no lo dejan */ } }
+const claveRuta = () => {
+  const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.slice(1));
+  return (q.get('p') || h.get('p') || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+};
+function abre(id) {
+  const d = $(id);
+  if (!d.open) {
+    d.showModal();
+    // de una ventana a otra es el mismo paso; si no, un paso nuevo
+    historial(estado().dialogo ? 'replaceState' : 'pushState', { ...estado(), dialogo: d.id });
+  }
+  return d;
+}
 function cierra(id) { const d = $(id); if (d.open) d.close(); }
+function cierraTodas() { $$('dialog[open]').forEach(d => { d.dataset.porHistorial = '1'; d.close(); }); }
+/** ir a otra dirección de Portalito sin recargar */
+async function navega(url) {
+  const u = new URL(url, location.href);
+  historial(estado().dialogo ? 'replaceState' : 'pushState', {}, u.href);
+  cierraTodas();
+  if (claveRuta() !== rutaVista || /(^|[#&])k=/.test(u.hash)) await ruta();
+}
+function vigilaHistorial() {
+  // al cerrar una ventana (la X, Esc, tocando fuera...), se deshace su paso
+  $$('dialog').forEach(d => d.addEventListener('close', () => {
+    if (d.dataset.porHistorial) { delete d.dataset.porHistorial; return; }
+    setTimeout(() => {
+      if (estado().dialogo === d.id && !$$('dialog[open]').length) { saltaSolo = true; history.back(); }
+    }, 0);
+  }));
+  addEventListener('popstate', async () => {
+    if (saltaSolo) { saltaSolo = false; return; }
+    cierraTodas();
+    const cambia = claveRuta() !== rutaVista;
+    if (cambia) await ruta();
+    const id = estado().dialogo, d = id && document.getElementById(id);
+    if (d && !cambia && !d.open) d.showModal();    // «adelante» vuelve a abrir la ventana
+  });
+  if (RUTA_HASH) addEventListener('hashchange', () => { if (claveRuta() !== rutaVista) { cierraTodas(); ruta(); } });
+  // los enlaces de dentro de Portalito (logo, «mis portales»...) cambian de pantalla sin recargar
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href]');
+    if (!a || a.target || a.hasAttribute('download') || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const u = new URL(a.getAttribute('href'), location.href);
+    if (u.origin !== location.origin || u.pathname !== location.pathname) return;   // legal.html y webs de fuera, como siempre
+    e.preventDefault();
+    navega(u.href);
+  });
+}
 document.addEventListener('click', e => {
   const c = e.target.closest('[data-cerrar]');
   if (c) c.closest('dialog').close();
@@ -97,10 +151,8 @@ async function inicio() {
   preparaBorrar();
   preparaRegalo();
 
-  if (RUTA_HASH) {
-    addEventListener('hashchange', () => { $$('dialog[open]').forEach(d => d.close()); ruta(); });
-    $$('a[href="./"]').forEach(x => x.setAttribute('href', '#'));
-  }
+  $$('a[href="./"]').forEach(x => x.setAttribute('href', RUTA_HASH ? '#' : urlCon()));   // la portada (en modo prueba, sigue en modo prueba)
+  vigilaHistorial();
   if (DEMO && CFG.ejemplo) await preparaEjemplo();
   if (DEMO && CFG.simulador) preparaSimulador();
   pintaCielo();
@@ -114,11 +166,12 @@ async function inicio() {
 async function ruta() {
   const q = new URLSearchParams(location.search);
   const hash = new URLSearchParams(location.hash.slice(1));
-  const codigo = (q.get('p') || hash.get('p') || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const codigo = claveRuta();
+  rutaVista = codigo;
   est.portal = null; est.contenidos = null; est.clave = null;
   if (hash.get('k')) {
     est.clave = formatea(hash.get('k'));
-    if (!RUTA_HASH) history.replaceState(null, '', location.pathname + location.search);
+    if (!RUTA_HASH) historial('replaceState', estado(), location.pathname + location.search);
   }
   if (codigo) await cargaPortal(codigo);
   else portada();
@@ -173,9 +226,9 @@ function preparaFormularios() {
       const r = await api.crearPortal(nombre);
       guardaMio(r);
       est.clave = r.clave;
-      // la dirección apunta al portal nuevo (en la versión de prueba, en el #, sin disparar otra carga)
-      if (RUTA_HASH) { try { history.replaceState(null, '', enlacePortal(r.codigo)); } catch (e) { /* */ } }
-      else history.pushState(null, '', enlacePortal(r.codigo));
+      // la dirección apunta al portal nuevo, en el mismo paso del historial que la ventana de crear
+      historial(estado().dialogo ? 'replaceState' : 'pushState', {}, enlacePortal(r.codigo));
+      rutaVista = r.codigo;
       cierra('#m-crear');
       await cargaPortal(r.codigo);
       setTimeout(() => compartir(true), 900);
@@ -191,20 +244,19 @@ function preparaFormularios() {
     const c = (m ? m[1] : v).toLowerCase().replace(/[^a-z0-9]/g, '');
     const k = normaliza($('#i-acceso').value);
     if (!c) return;
-    location.href = RUTA_HASH ? enlacePortal(c) + (k ? '&k=' + k : '') : enlacePortal(c) + (k ? '#k=' + k : '');
+    navega(RUTA_HASH ? enlacePortal(c) + (k ? '&k=' + k : '') : enlacePortal(c) + (k ? '#k=' + k : ''));
   });
 
   $('#b-info').addEventListener('click', () => abre('#m-info'));
   $('#b-invitar').addEventListener('click', () => compartir(false));
   $('#b-regalar').addEventListener('click', () => {
     const p = est.portal;
-    if (p && ahora() >= Date.parse(p.abre)) { location.href = urlCon(); return; }
+    if (p && ahora() >= Date.parse(p.abre)) { navega(urlCon()); return; }
     empiezaRegalo('carta');
   });
   $('#b-cofre').addEventListener('click', () => empiezaRegalo(ultimoCofre));
   $('#b-copiar').addEventListener('click', () => copia($('#c-enlace').value, 'Enlace copiado'));
   $('#b-copiar2').addEventListener('click', () => copia($('#c-acceso').textContent, 'Código copiado. Guárdalo bien.'));
-  if (!RUTA_HASH) addEventListener('popstate', () => location.reload());
 }
 
 async function copia(texto, msg) {
@@ -247,8 +299,7 @@ function preparaBorrar() {
       ls.del('portalito-abiertos-' + p.codigo); ls.del('portalito-reyes-' + p.codigo);
       cierra('#m-compartir');
       est.portal = null; est.clave = null;
-      if (RUTA_HASH) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* */ } }
-      else history.pushState(null, '', './');
+      historial('replaceState', {}, urlCon());   // «atrás» no vuelve a un portal que ya no existe
       await ruta();
       aviso('Tu portal y sus regalos se han borrado', { ms: 3200 });
     } catch (x) { aviso(x.message || 'No se ha podido borrar. Prueba otra vez.', { ms: 3600 }); }

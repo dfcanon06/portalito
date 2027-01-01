@@ -35,7 +35,7 @@ Sorpresas que nadie sabe hasta que pasan:
    (nunca la clave secret ni la service_role).
 4. La carpeta es una web estática: se puede publicar en GitHub Pages, Netlify o Cloudflare Pages, con o sin dominio propio.
    La dirección completa de `og.jpg` va en `og:image` de `index.html`, porque WhatsApp la necesita para la vista previa.
-   Ahora es `https://dfcanon06.github.io/portalito/og.jpg`; cuando pongas el dominio propio, cámbiala (por ejemplo
+   Ahora es `https://miportalito.github.io/og.jpg`; cuando pongas el dominio propio, cámbiala (por ejemplo
    `https://portalito.es/og.jpg`).
 
 ### Publicarlo en un repositorio propio de GitHub
